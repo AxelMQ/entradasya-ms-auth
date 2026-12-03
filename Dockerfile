@@ -1,5 +1,5 @@
 # ==============================================================================
-# Dockerfile: ms-auth (Node.js 20 TypeScript - Alpine Multi-Stage)
+# Dockerfile: ms-auth (Node.js TypeScript - Multi-Stage Alpine 3.21 Mínimo)
 # ==============================================================================
 
 # Etapa 1: Compilación TypeScript
@@ -11,30 +11,30 @@ COPY package*.json tsconfig.json ./
 RUN npm ci
 
 COPY src ./src
-RUN npm run build
-RUN npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev
 
-# Etapa 2: Imagen final ligera de producción
-FROM node:20-alpine AS runner
+# Etapa 2: Imagen mínima sobre Alpine 3.21 con solo runtime nodejs (sin npm/yarn/curl)
+FROM alpine:3.21 AS runner
 
 WORKDIR /app
 
-# Instalar wget o curl para healthcheck si es necesario
-RUN apk add --no-cache curl
+RUN apk add --no-cache nodejs && \
+    addgroup -g 10001 nodejs && \
+    adduser -u 10001 -G nodejs -s /sbin/nologin -D nodejs
 
 ENV NODE_ENV=production \
     PORT=8001
 
-COPY package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
+COPY --chown=nodejs:nodejs package.json ./
+COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nodejs:nodejs /app/dist ./dist
 
 # Usuario no-root para seguridad DevSecOps
-USER node
+USER nodejs
 
 EXPOSE 8001
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8001/health || exit 1
+  CMD node -e "fetch('http://127.0.0.1:8001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "dist/index.js"]
