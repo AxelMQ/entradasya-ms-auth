@@ -1,0 +1,31 @@
+services:
+  ms-auth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: entradasya-ms-auth
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 8001
+      NODE_ENV: production
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME_AUTH:-auth_db}
+      DB_USER: ${DB_USER_AUTH:-auth_user}
+      DB_PASSWORD: ${DB_PASS_AUTH:-change_me_auth_pass}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${DB_USER_AUTH:-auth_user}:${DB_PASS_AUTH:-change_me_auth_pass}@${DB_HOST:-postgres}:${DB_PORT:-5432}/${DB_NAME_AUTH:-auth_db}}
+      JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+    ports:
+      - "8001:8001"
+    networks:
+      - entradasya-network
+
+networks:
+  entradasya-network:
+    external: true
